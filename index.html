@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Laundry Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui"] },
+            colors: { ink: "#102018", mint: "#2fbf71", leaf: "#13795b", wash: "#f6faf8" },
+          },
+        },
+      };
+    </script>
+    <script defer src="https://unpkg.com/lucide@latest"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="assets/css/styles.css" />
+    <script src="assets/js/app.js"></script>
+  </head>
+  <body class="bg-wash text-slate-900">
+    <div x-data="laundryApp()" x-init="init()" x-cloak class="min-h-screen">
+      <section x-show="!isAuthenticated" class="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
+        <div class="hidden bg-ink text-white lg:flex lg:flex-col lg:justify-between">
+          <div class="p-10">
+            <div class="flex items-center gap-3">
+              <div class="grid h-12 w-12 place-items-center rounded bg-leaf text-sm font-bold">LM</div>
+              <div>
+                <p class="text-lg font-semibold" x-text="outlet.name"></p>
+                <p class="text-sm text-white/65">Laundry management system</p>
+              </div>
+            </div>
+          </div>
+          <div class="px-10 pb-12">
+            <p class="max-w-xl text-4xl font-semibold leading-tight">Kelola order, kasir, produksi, pickup, dan laporan dari satu dashboard.</p>
+            <div class="mt-8 grid max-w-xl grid-cols-3 gap-3 text-sm">
+              <div class="rounded border border-white/15 p-4"><p class="text-2xl font-semibold" x-text="orders.length"></p><p class="text-white/65">Order</p></div>
+              <div class="rounded border border-white/15 p-4"><p class="text-2xl font-semibold" x-text="formatCurrency(revenue)"></p><p class="text-white/65">Omset</p></div>
+              <div class="rounded border border-white/15 p-4"><p class="text-2xl font-semibold" x-text="customers.length"></p><p class="text-white/65">Customer</p></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center px-4 py-10">
+          <div class="w-full max-w-md">
+            <div class="mb-8 lg:hidden">
+              <div class="flex items-center gap-3">
+                <div class="grid h-11 w-11 place-items-center rounded bg-leaf text-sm font-bold text-white">LM</div>
+                <div>
+                  <p class="font-semibold text-ink" x-text="outlet.name"></p>
+                  <p class="text-sm text-slate-500">Laundry management system</p>
+                </div>
+              </div>
+            </div>
+
+            <form @submit.prevent="login()" class="rounded border border-slate-200 bg-white p-6 shadow-sm">
+              <div>
+                <h1 class="text-2xl font-semibold text-ink">Login</h1>
+                <p class="mt-1 text-sm text-slate-500">Masuk sesuai role: Admin, Kasir, Operator, atau Owner.</p>
+              </div>
+
+              <div class="mt-6 space-y-4">
+                <label class="block text-sm font-medium text-slate-700">
+                  Email
+                  <input x-model="loginForm.email" type="email" autocomplete="email" required class="focus-ring mt-1 h-11 w-full rounded border border-slate-300 px-3 text-sm" placeholder="admin@laundry.test" />
+                </label>
+                <label class="block text-sm font-medium text-slate-700">
+                  Password
+                  <input x-model="loginForm.password" type="password" autocomplete="current-password" required class="focus-ring mt-1 h-11 w-full rounded border border-slate-300 px-3 text-sm" placeholder="password" />
+                </label>
+                <p x-show="loginError" x-text="loginError" class="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+                <button class="focus-ring inline-flex h-11 w-full items-center justify-center gap-2 rounded bg-leaf text-sm font-semibold text-white hover:bg-ink">
+                  <i data-lucide="log-in" class="h-4 w-4"></i>
+                  Masuk
+                </button>
+              </div>
+            </form>
+
+            <div class="mt-4 rounded border border-slate-200 bg-white p-4">
+              <p class="text-sm font-semibold text-ink">Akun demo</p>
+              <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                <template x-for="user in users" :key="user.id">
+                  <button @click="fillLogin(user)" class="focus-ring rounded border border-slate-200 px-3 py-2 text-left text-sm hover:border-leaf hover:bg-green-50">
+                    <span class="block font-medium" x-text="user.name"></span>
+                    <span class="block text-xs capitalize text-slate-500" x-text="user.role"></span>
+                  </button>
+                </template>
+              </div>
+              <p class="mt-3 text-xs text-slate-500">Password semua akun demo: <strong>password</strong></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside x-show="isAuthenticated" class="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:block">
+        <div class="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
+          <div class="grid h-10 w-10 place-items-center rounded bg-leaf text-sm font-bold text-white">LM</div>
+          <div>
+            <p class="font-semibold text-ink" x-text="outlet.name"></p>
+            <p class="text-xs text-slate-500">Laundry POS</p>
+          </div>
+        </div>
+        <nav class="space-y-1 p-3">
+          <template x-for="view in availableViews" :key="view.id">
+            <button
+              class="focus-ring flex w-full items-center gap-3 rounded px-3 py-2.5 text-sm font-medium transition"
+              :class="activeView === view.id ? 'bg-leaf text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-ink'"
+              @click="activeView = view.id; refreshIcons()"
+            >
+              <i :data-lucide="view.icon" class="h-4 w-4"></i>
+              <span x-text="view.label"></span>
+            </button>
+          </template>
+        </nav>
+      </aside>
+
+      <main x-show="isAuthenticated" class="lg:pl-64">
+        <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div class="flex min-h-16 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+            <div>
+              <h1 class="text-xl font-semibold text-ink" x-text="views.find((view) => view.id === activeView)?.label"></h1>
+              <p class="text-sm text-slate-500">Sabtu, 9 Mei 2026</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="hidden text-right sm:block">
+                <p class="text-sm font-semibold text-ink" x-text="currentUser?.name"></p>
+                <p class="text-xs text-slate-500" x-text="currentRoleLabel"></p>
+              </div>
+              <button x-show="['admin', 'kasir', 'operator'].includes(role)" @click="activeView = 'orders'; refreshIcons()" class="focus-ring inline-flex h-10 items-center gap-2 rounded bg-leaf px-4 text-sm font-semibold text-white hover:bg-ink">
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                Order
+              </button>
+              <button @click="logout()" class="focus-ring inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50" title="Logout">
+                <i data-lucide="log-out" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+          <div class="app-scrollbar flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden">
+            <template x-for="view in availableViews" :key="view.id">
+              <button class="whitespace-nowrap rounded px-3 py-2 text-sm" :class="activeView === view.id ? 'bg-leaf text-white' : 'bg-white text-slate-600'" @click="activeView = view.id" x-text="view.label"></button>
+            </template>
+          </div>
+        </header>
+
+        <section class="px-4 py-6 lg:px-8">
+          <div x-show="activeView === 'dashboard'" class="space-y-6">
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <div class="rounded border border-slate-200 bg-white p-5">
+                <p class="text-sm text-slate-500">Total order</p>
+                <p class="mt-2 text-3xl font-semibold text-ink" x-text="orders.length"></p>
+              </div>
+              <div class="rounded border border-slate-200 bg-white p-5">
+                <p class="text-sm text-slate-500">Omset paid</p>
+                <p class="mt-2 text-3xl font-semibold text-ink" x-text="formatCurrency(revenue)"></p>
+              </div>
+              <div class="rounded border border-slate-200 bg-white p-5">
+                <p class="text-sm text-slate-500">Order aktif</p>
+                <p class="mt-2 text-3xl font-semibold text-ink" x-text="activeOrders.length"></p>
+              </div>
+              <div class="rounded border border-slate-200 bg-white p-5">
+                <p class="text-sm text-slate-500">Pelanggan</p>
+                <p class="mt-2 text-3xl font-semibold text-ink" x-text="customers.length"></p>
+              </div>
+            </div>
+
+            <div class="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+              <div class="overflow-hidden rounded border border-slate-200 bg-white">
+                <div class="border-b border-slate-200 px-5 py-4">
+                  <h2 class="font-semibold text-ink">Antrian order</h2>
+                </div>
+                <div class="divide-y divide-slate-100">
+                  <template x-for="order in activeOrders" :key="order.id">
+                    <div class="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                      <div>
+                        <p class="font-medium" x-text="order.invoice"></p>
+                        <p class="text-sm text-slate-500"><span x-text="customerName(order.customerId)"></span> · <span x-text="serviceName(order.serviceId)"></span></p>
+                      </div>
+                      <select class="focus-ring rounded border border-slate-300 px-3 py-2 text-sm" x-model="order.status">
+                        <template x-for="status in statuses" :key="status">
+                          <option x-text="status"></option>
+                        </template>
+                      </select>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <div class="rounded border border-slate-200 bg-white p-5">
+                <h2 class="font-semibold text-ink">Keuangan</h2>
+                <dl class="mt-4 space-y-4 text-sm">
+                  <div class="flex justify-between"><dt class="text-slate-500">Pendapatan</dt><dd class="font-semibold" x-text="formatCurrency(revenue)"></dd></div>
+                  <div class="flex justify-between"><dt class="text-slate-500">Piutang</dt><dd class="font-semibold" x-text="formatCurrency(receivable)"></dd></div>
+                  <div class="flex justify-between"><dt class="text-slate-500">Pengeluaran</dt><dd class="font-semibold" x-text="formatCurrency(expensesTotal)"></dd></div>
+                  <div class="flex justify-between border-t border-slate-200 pt-4"><dt class="text-slate-500">Net</dt><dd class="font-semibold text-leaf" x-text="formatCurrency(revenue - expensesTotal)"></dd></div>
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          <div x-show="activeView === 'orders'" class="grid gap-6 xl:grid-cols-[360px_1fr]">
+            <form @submit.prevent="addOrder()" class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Create order</h2>
+              <div class="mt-4 space-y-3">
+                <label class="block text-sm">Invoice<input class="mt-1 h-10 w-full rounded border border-slate-300 bg-slate-50 px-3" :value="nextInvoice" readonly /></label>
+                <label class="block text-sm">Customer<select x-model="newOrder.customerId" class="mt-1 h-10 w-full rounded border border-slate-300 px-3"><template x-for="customer in customers" :key="customer.id"><option :value="customer.id" x-text="customer.name"></option></template></select></label>
+                <label class="block text-sm">Layanan<select x-model="newOrder.serviceId" class="mt-1 h-10 w-full rounded border border-slate-300 px-3"><template x-for="service in services" :key="service.id"><option :value="service.id" x-text="`${service.name} - ${formatCurrency(service.price)}/kg`"></option></template></select></label>
+                <label class="block text-sm">Berat laundry<input x-model.number="newOrder.weight" type="number" min="0.1" step="0.1" class="mt-1 h-10 w-full rounded border border-slate-300 px-3" /></label>
+                <label class="block text-sm">Catatan<textarea x-model="newOrder.notes" rows="3" class="mt-1 w-full rounded border border-slate-300 px-3 py-2"></textarea></label>
+                <div class="flex items-center justify-between rounded bg-slate-50 p-3 text-sm"><span>Total</span><strong x-text="formatCurrency(newOrderTotal)"></strong></div>
+                <button class="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded bg-leaf text-sm font-semibold text-white hover:bg-ink">
+                  <i data-lucide="save" class="h-4 w-4"></i> Simpan
+                </button>
+              </div>
+            </form>
+
+            <div class="space-y-4">
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <input x-model="search" placeholder="Cari invoice atau pelanggan" class="focus-ring h-10 flex-1 rounded border border-slate-300 px-3 text-sm" />
+                <select x-model="statusFilter" class="focus-ring h-10 rounded border border-slate-300 px-3 text-sm">
+                  <option>Semua</option>
+                  <template x-for="status in statuses" :key="status"><option x-text="status"></option></template>
+                </select>
+              </div>
+              <div class="overflow-x-auto rounded border border-slate-200 bg-white">
+                <table class="min-w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Customer</th><th class="px-4 py-3">Layanan</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"></th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <template x-for="order in filteredOrders" :key="order.id">
+                      <tr>
+                        <td class="px-4 py-3 font-medium" x-text="order.invoice"></td>
+                        <td class="px-4 py-3" x-text="customerName(order.customerId)"></td>
+                        <td class="px-4 py-3" x-text="serviceName(order.serviceId)"></td>
+                        <td class="px-4 py-3" x-text="formatCurrency(order.total)"></td>
+                        <td class="px-4 py-3"><select x-model="order.status" class="rounded border border-slate-300 px-2 py-1"><template x-for="status in statuses" :key="status"><option x-text="status"></option></template></select></td>
+                        <td class="px-4 py-3">
+                          <div class="flex gap-1">
+                            <button class="rounded p-2 text-slate-600 hover:bg-slate-100" title="Print invoice" @click="printInvoice(order)"><i data-lucide="printer" class="h-4 w-4"></i></button>
+                            <button class="rounded p-2 text-red-600 hover:bg-red-50" title="Cancel order" @click="cancelOrder(order.id)"><i data-lucide="x" class="h-4 w-4"></i></button>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div x-show="activeView === 'customers'" class="grid gap-6 xl:grid-cols-[340px_1fr]">
+            <form @submit.prevent="addCustomer()" class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Tambah customer</h2>
+              <div class="mt-4 space-y-3">
+                <input x-model="newCustomer.name" placeholder="Nama" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <input x-model="newCustomer.phone" placeholder="Nomor HP" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <textarea x-model="newCustomer.address" placeholder="Alamat" rows="3" class="w-full rounded border border-slate-300 px-3 py-2 text-sm"></textarea>
+                <select x-model="newCustomer.membership" class="h-10 w-full rounded border border-slate-300 px-3 text-sm"><option>Regular</option><option>Silver</option><option>Gold</option></select>
+                <button class="h-10 w-full rounded bg-leaf text-sm font-semibold text-white">Tambah</button>
+              </div>
+            </form>
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <template x-for="customer in customers" :key="customer.id">
+                <div class="rounded border border-slate-200 bg-white p-5">
+                  <div class="flex items-start justify-between gap-3">
+                    <div><h3 class="font-semibold" x-text="customer.name"></h3><p class="text-sm text-slate-500" x-text="customer.phone"></p></div>
+                    <span class="rounded bg-green-50 px-2 py-1 text-xs font-semibold text-leaf" x-text="customer.membership"></span>
+                  </div>
+                  <p class="mt-3 text-sm text-slate-600" x-text="customer.address"></p>
+                  <div class="mt-4 flex justify-between text-sm"><span>Point reward</span><strong x-text="customer.points"></strong></div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div x-show="activeView === 'services'" class="grid gap-6 xl:grid-cols-[340px_1fr]">
+            <form @submit.prevent="addService()" class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Tambah layanan</h2>
+              <div class="mt-4 space-y-3">
+                <input x-model="newService.name" placeholder="Nama layanan" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <input x-model.number="newService.price" type="number" placeholder="Harga/kg" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <input x-model="newService.duration" placeholder="Durasi" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <button class="h-10 w-full rounded bg-leaf text-sm font-semibold text-white">Tambah</button>
+              </div>
+            </form>
+            <div class="overflow-x-auto rounded border border-slate-200 bg-white">
+              <table class="min-w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Layanan</th><th class="px-4 py-3">Harga</th><th class="px-4 py-3">Durasi</th><th class="px-4 py-3">Aktif</th></tr></thead>
+                <tbody class="divide-y divide-slate-100"><template x-for="service in services" :key="service.id"><tr><td class="px-4 py-3 font-medium" x-text="service.name"></td><td class="px-4 py-3" x-text="formatCurrency(service.price)"></td><td class="px-4 py-3" x-text="service.duration"></td><td class="px-4 py-3"><input type="checkbox" x-model="service.active" /></td></tr></template></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div x-show="activeView === 'staff'" class="grid gap-6 xl:grid-cols-[340px_1fr]">
+            <form @submit.prevent="addStaff()" class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Data staff</h2>
+              <div class="mt-4 space-y-3">
+                <input x-model="newStaff.name" placeholder="Nama" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <input x-model="newStaff.contact" placeholder="Kontak" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <select x-model="newStaff.role" class="h-10 w-full rounded border border-slate-300 px-3 text-sm"><option>Kasir</option><option>Operator</option><option>Kurir</option><option>Owner</option></select>
+                <select x-model="newStaff.shift" class="h-10 w-full rounded border border-slate-300 px-3 text-sm"><option>Pagi</option><option>Siang</option><option>Malam</option></select>
+                <button class="h-10 w-full rounded bg-leaf text-sm font-semibold text-white">Tambah</button>
+              </div>
+            </form>
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><template x-for="person in staff" :key="person.id"><div class="rounded border border-slate-200 bg-white p-5"><h3 class="font-semibold" x-text="person.name"></h3><p class="text-sm text-slate-500" x-text="person.contact"></p><div class="mt-4 flex gap-2 text-xs font-semibold"><span class="rounded bg-slate-100 px-2 py-1" x-text="person.role"></span><span class="rounded bg-green-50 px-2 py-1 text-leaf" x-text="person.shift"></span></div></div></template></div>
+          </div>
+
+          <div x-show="activeView === 'payments'" class="space-y-4">
+            <select x-model="paymentFilter" class="h-10 rounded border border-slate-300 px-3 text-sm"><option>Semua</option><option>Paid</option><option>Unpaid</option><option>Partial</option></select>
+            <div class="overflow-x-auto rounded border border-slate-200 bg-white">
+              <table class="min-w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Amount</th><th class="px-4 py-3">Status</th></tr></thead>
+                <tbody class="divide-y divide-slate-100"><template x-for="payment in filteredPayments" :key="payment.id"><tr><td class="px-4 py-3 font-medium" x-text="orders.find((order) => order.id === payment.orderId)?.invoice"></td><td class="px-4 py-3"><select x-model="payment.method" class="rounded border border-slate-300 px-2 py-1"><option>Cash</option><option>Transfer</option><option>QRIS</option><option>E-wallet</option></select></td><td class="px-4 py-3"><input x-model.number="payment.amount" type="number" class="w-28 rounded border border-slate-300 px-2 py-1" /></td><td class="px-4 py-3"><select x-model="payment.status" class="rounded border border-slate-300 px-2 py-1"><option>Paid</option><option>Unpaid</option><option>Partial</option></select></td></tr></template></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div x-show="activeView === 'delivery'" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <template x-for="delivery in deliveries" :key="delivery.id">
+              <div class="rounded border border-slate-200 bg-white p-5">
+                <div class="flex items-start justify-between gap-3"><div><p class="font-semibold" x-text="orders.find((order) => order.id === delivery.orderId)?.invoice"></p><p class="text-sm text-slate-500" x-text="delivery.schedule"></p></div><span class="rounded bg-slate-100 px-2 py-1 text-xs font-semibold" x-text="delivery.type"></span></div>
+                <p class="mt-3 text-sm">Kurir: <strong x-text="delivery.courier"></strong></p>
+                <select x-model="delivery.status" class="mt-4 h-10 w-full rounded border border-slate-300 px-3 text-sm"><template x-for="status in deliveryStatuses" :key="status"><option x-text="status"></option></template></select>
+              </div>
+            </template>
+          </div>
+
+          <div x-show="activeView === 'reports'" class="space-y-6">
+            <div class="grid gap-4 md:grid-cols-4">
+              <div class="rounded border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Harian</p><p class="mt-2 text-2xl font-semibold" x-text="formatCurrency(revenue)"></p></div>
+              <div class="rounded border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Mingguan</p><p class="mt-2 text-2xl font-semibold" x-text="formatCurrency(revenue * 3)"></p></div>
+              <div class="rounded border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Bulanan</p><p class="mt-2 text-2xl font-semibold" x-text="formatCurrency(revenue * 12)"></p></div>
+              <div class="rounded border border-slate-200 bg-white p-5"><p class="text-sm text-slate-500">Tahunan</p><p class="mt-2 text-2xl font-semibold" x-text="formatCurrency(revenue * 120)"></p></div>
+            </div>
+            <div class="rounded border border-slate-200 bg-white p-5">
+              <div class="flex flex-wrap gap-2"><button class="inline-flex h-10 items-center gap-2 rounded border border-slate-300 px-4 text-sm font-semibold"><i data-lucide="file-text" class="h-4 w-4"></i> PDF</button><button class="inline-flex h-10 items-center gap-2 rounded border border-slate-300 px-4 text-sm font-semibold"><i data-lucide="table" class="h-4 w-4"></i> Excel</button></div>
+            </div>
+          </div>
+
+          <div x-show="activeView === 'promos'" class="grid gap-6 xl:grid-cols-[340px_1fr]">
+            <form @submit.prevent="addPromo()" class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Promo & voucher</h2>
+              <div class="mt-4 space-y-3">
+                <input x-model="newPromo.code" placeholder="Kode" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <select x-model="newPromo.type" class="h-10 w-full rounded border border-slate-300 px-3 text-sm"><option>Diskon</option><option>Voucher</option><option>Cashback</option></select>
+                <input x-model.number="newPromo.value" type="number" placeholder="Nilai" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <button class="h-10 w-full rounded bg-leaf text-sm font-semibold text-white">Tambah</button>
+              </div>
+            </form>
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><template x-for="promo in promos" :key="promo.id"><div class="rounded border border-slate-200 bg-white p-5"><div class="flex items-center justify-between"><h3 class="font-semibold" x-text="promo.code"></h3><input type="checkbox" x-model="promo.active" /></div><p class="mt-2 text-sm text-slate-500"><span x-text="promo.type"></span> · <span x-text="promo.value"></span>%</p></div></template></div>
+          </div>
+
+          <div x-show="activeView === 'settings'" class="grid gap-6 xl:grid-cols-2">
+            <div class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Profil outlet</h2>
+              <div class="mt-4 space-y-3">
+                <input x-model="outlet.name" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <input x-model="outlet.phone" class="h-10 w-full rounded border border-slate-300 px-3 text-sm" />
+                <textarea x-model="outlet.address" rows="3" class="w-full rounded border border-slate-300 px-3 py-2 text-sm"></textarea>
+              </div>
+            </div>
+            <div class="rounded border border-slate-200 bg-white p-5">
+              <h2 class="font-semibold text-ink">Template invoice</h2>
+              <div class="mt-4 rounded border border-dashed border-slate-300 p-4 text-sm">
+                <p class="font-semibold" x-text="outlet.name"></p>
+                <p x-text="outlet.address"></p>
+                <p class="mt-3">Prefix: <strong x-text="outlet.invoicePrefix"></strong></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div id="invoice-print" class="hidden print:block">
+          <h1 class="text-2xl font-bold" x-text="outlet.name"></h1>
+          <p x-text="outlet.address"></p>
+          <hr class="my-4" />
+          <template x-if="selectedOrder">
+            <div>
+              <p><strong>Invoice:</strong> <span x-text="selectedOrder.invoice"></span></p>
+              <p><strong>Customer:</strong> <span x-text="customerName(selectedOrder.customerId)"></span></p>
+              <p><strong>Layanan:</strong> <span x-text="serviceName(selectedOrder.serviceId)"></span></p>
+              <p><strong>Berat:</strong> <span x-text="`${selectedOrder.weight} kg`"></span></p>
+              <p><strong>Total:</strong> <span x-text="formatCurrency(selectedOrder.total)"></span></p>
+            </div>
+          </template>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
