@@ -9,6 +9,108 @@ const ORDER_STATUSES = [
 ];
 
 const DELIVERY_STATUSES = ["Pickup", "Process", "Delivery", "Completed"];
+const DEFAULT_API_BASE_URL = "http://localhost:3000";
+
+function unwrapApiData(json) {
+  const data = json?.data ?? json;
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.rows)) return data.rows;
+  if (Array.isArray(data?.data)) return data.data;
+  return data;
+}
+
+function toNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function normalizeCustomer(customer) {
+  return {
+    id: toNumber(customer.id),
+    name: customer.name || "-",
+    phone: customer.phone || "",
+    address: customer.address || "",
+    membership: customer.membership || "regular",
+    points: toNumber(customer.points),
+    totalTransactions: toNumber(customer.total_transactions ?? customer.totalTransactions),
+  };
+}
+
+function normalizeService(service) {
+  return {
+    id: toNumber(service.id),
+    name: service.name || "-",
+    price: toNumber(service.price),
+    duration: service.duration || "-",
+    active: Boolean(service.is_active ?? service.active ?? true),
+  };
+}
+
+function normalizeOrder(order) {
+  return {
+    id: toNumber(order.id),
+    invoice: order.invoice || "-",
+    customerId: toNumber(order.customer_id ?? order.customerId),
+    serviceId: toNumber(order.service_id ?? order.serviceId),
+    weight: toNumber(order.weight),
+    total: toNumber(order.total),
+    status: order.status || "Diterima",
+    notes: order.notes || "",
+    createdAt: (order.created_at || order.createdAt || "").slice(0, 10),
+    dueAt: order.due_at || order.dueAt || "",
+  };
+}
+
+function normalizePayment(payment) {
+  return {
+    id: toNumber(payment.id),
+    orderId: toNumber(payment.order_id ?? payment.orderId),
+    method: payment.method || "Cash",
+    amount: toNumber(payment.amount),
+    status: payment.status || "Unpaid",
+  };
+}
+
+function normalizeStaff(person) {
+  return {
+    id: toNumber(person.id),
+    name: person.name || "-",
+    contact: person.contact || "",
+    role: person.role || "operator",
+    shift: person.shift || "pagi",
+  };
+}
+
+function normalizeDelivery(delivery) {
+  return {
+    id: toNumber(delivery.id),
+    orderId: toNumber(delivery.order_id ?? delivery.orderId),
+    type: delivery.type || "Pickup",
+    schedule: delivery.schedule_at || delivery.schedule || "",
+    courier: delivery.courier_name || delivery.courier || delivery.staff_name || "-",
+    status: delivery.status || "Pickup",
+  };
+}
+
+function normalizeExpense(expense) {
+  return {
+    id: toNumber(expense.id),
+    title: expense.title || "-",
+    amount: toNumber(expense.amount),
+    date: expense.expense_date || expense.date || "",
+  };
+}
+
+function normalizePromo(promo) {
+  return {
+    id: toNumber(promo.id),
+    code: promo.code || "-",
+    type: promo.type || "Diskon",
+    value: toNumber(promo.value),
+    active: Boolean(promo.is_active ?? promo.active ?? true),
+  };
+}
 
 function laundryApp() {
   return {
@@ -16,16 +118,22 @@ function laundryApp() {
     activeView: "dashboard",
     role: "admin",
     loginError: "",
-    loginForm: { email: "admin@laundry.test", password: "password" },
+    apiError: "",
+    isLoading: false,
+    isSaving: false,
+    apiBaseUrl: localStorage.getItem("laundry_api_base_url") || DEFAULT_API_BASE_URL,
+    token: localStorage.getItem("laundry_api_token") || "",
+    outletId: Number(localStorage.getItem("laundry_outlet_id") || 1),
+    loginForm: { email: "", password: "" },
     currentUser: null,
     search: "",
     statusFilter: "Semua",
     paymentFilter: "Semua",
     selectedInvoice: null,
     outlet: {
-      name: "Andita Laundry",
-      phone: "021-7788-0190",
-      address: "Jl. Melati No. 12, Jakarta",
+      name: "Laundry Management",
+      phone: "",
+      address: "",
       invoicePrefix: "LND",
     },
     views: [
@@ -40,51 +148,14 @@ function laundryApp() {
       { id: "promos", label: "Promo", roles: ["admin", "kasir"], icon: "badge-percent" },
       { id: "settings", label: "Pengaturan", roles: ["admin"], icon: "settings" },
     ],
-    users: [
-      { id: 1, name: "Admin Laundry", email: "admin@laundry.test", password: "password", role: "admin" },
-      { id: 2, name: "Ayu Kasir", email: "kasir@laundry.test", password: "password", role: "kasir" },
-      { id: 3, name: "Yoga Operator", email: "operator@laundry.test", password: "password", role: "operator" },
-      { id: 4, name: "Owner Outlet", email: "owner@laundry.test", password: "password", role: "owner" },
-    ],
-    customers: [
-      { id: 1, name: "Raka Putra", phone: "0812-3000-1100", address: "Kemang Timur 8", membership: "Gold", points: 240 },
-      { id: 2, name: "Dian Maharani", phone: "0817-4400-2388", address: "Cipete Raya 22", membership: "Silver", points: 120 },
-      { id: 3, name: "Bima Santoso", phone: "0858-9110-5521", address: "Pondok Indah 5", membership: "Regular", points: 45 },
-    ],
-    services: [
-      { id: 1, name: "Cuci Kering", price: 7000, duration: "2 hari", active: true },
-      { id: 2, name: "Cuci Setrika", price: 10000, duration: "2 hari", active: true },
-      { id: 3, name: "Setrika Saja", price: 6000, duration: "1 hari", active: true },
-      { id: 4, name: "Dry Cleaning", price: 28000, duration: "3 hari", active: true },
-      { id: 5, name: "Express", price: 18000, duration: "8 jam", active: true },
-    ],
-    orders: [
-      { id: 1, invoice: "LND-20260509-001", customerId: 1, serviceId: 2, weight: 4.2, total: 42000, status: "Dicuci", notes: "Pisahkan pakaian putih", createdAt: "2026-05-09", dueAt: "2026-05-11" },
-      { id: 2, invoice: "LND-20260509-002", customerId: 2, serviceId: 5, weight: 2.5, total: 45000, status: "Siap diambil", notes: "Express", createdAt: "2026-05-09", dueAt: "2026-05-09" },
-      { id: 3, invoice: "LND-20260508-014", customerId: 3, serviceId: 1, weight: 6, total: 42000, status: "Selesai", notes: "Antar sore", createdAt: "2026-05-08", dueAt: "2026-05-10" },
-    ],
-    payments: [
-      { id: 1, orderId: 1, method: "QRIS", amount: 20000, status: "Partial" },
-      { id: 2, orderId: 2, method: "Cash", amount: 45000, status: "Paid" },
-      { id: 3, orderId: 3, method: "Transfer", amount: 42000, status: "Paid" },
-    ],
-    expenses: [
-      { id: 1, title: "Deterjen", amount: 175000, date: "2026-05-09" },
-      { id: 2, title: "Listrik", amount: 320000, date: "2026-05-08" },
-    ],
-    staff: [
-      { id: 1, name: "Ayu Lestari", contact: "0812-8899-0011", role: "Kasir", shift: "Pagi" },
-      { id: 2, name: "Yoga Pratama", contact: "0815-7770-1100", role: "Operator", shift: "Siang" },
-      { id: 3, name: "Nina Safitri", contact: "0821-4560-9900", role: "Kurir", shift: "Pagi" },
-    ],
-    deliveries: [
-      { id: 1, orderId: 2, type: "Pickup", schedule: "2026-05-09 14:00", courier: "Nina Safitri", status: "Completed" },
-      { id: 2, orderId: 3, type: "Delivery", schedule: "2026-05-10 16:30", courier: "Nina Safitri", status: "Delivery" },
-    ],
-    promos: [
-      { id: 1, code: "HEMAT10", type: "Diskon", value: 10, active: true },
-      { id: 2, code: "CASHBACK5", type: "Cashback", value: 5, active: true },
-    ],
+    customers: [],
+    services: [],
+    orders: [],
+    payments: [],
+    expenses: [],
+    staff: [],
+    deliveries: [],
+    promos: [],
     newOrder: { customerId: 1, serviceId: 2, weight: 1, notes: "" },
     newCustomer: { name: "", phone: "", address: "", membership: "Regular" },
     newService: { name: "", price: 0, duration: "1 hari" },
@@ -94,9 +165,152 @@ function laundryApp() {
     deliveryStatuses: DELIVERY_STATUSES,
 
     init() {
+      if (this.token) {
+        this.restoreSession();
+      }
       this.$nextTick(() => {
         if (window.lucide) window.lucide.createIcons();
       });
+    },
+
+    async apiRequest(path, options = {}) {
+      const url = `${this.apiBaseUrl.replace(/\/$/, "")}${path}`;
+      const headers = {
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+        ...(options.headers || {}),
+      };
+
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        body: options.body && typeof options.body !== "string" ? JSON.stringify(options.body) : options.body,
+      });
+
+      const text = await response.text();
+      const json = text ? JSON.parse(text) : {};
+      if (!response.ok) {
+        throw new Error(json.message || json.error || `Request gagal (${response.status})`);
+      }
+
+      return json;
+    },
+
+    buildQuery(params) {
+      const query = new URLSearchParams();
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") query.set(key, value);
+      });
+      const stringified = query.toString();
+      return stringified ? `?${stringified}` : "";
+    },
+
+    setApiError(error) {
+      this.apiError = error?.message || "Terjadi kesalahan saat menghubungi API.";
+    },
+
+    clearApiError() {
+      this.apiError = "";
+    },
+
+    async restoreSession() {
+      try {
+        this.isLoading = true;
+        const json = await this.apiRequest("/api/auth/me");
+        const user = unwrapApiData(json);
+        this.currentUser = {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        };
+        this.role = user.role || this.role;
+        this.outletId = Number(user.outlet_id || this.outletId || 1);
+        this.isAuthenticated = true;
+        await this.loadInitialData();
+      } catch (error) {
+        this.token = "";
+        localStorage.removeItem("laundry_api_token");
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async loadInitialData() {
+      this.clearApiError();
+      this.isLoading = true;
+      try {
+        await Promise.all([
+          this.loadCustomers(),
+          this.loadServices(),
+          this.loadStaff(),
+          this.loadExpenses(),
+          this.loadPromos(),
+          this.loadDeliveries(),
+          this.loadOrders(),
+        ]);
+        await this.loadPayments();
+        this.refreshIcons();
+      } catch (error) {
+        this.setApiError(error);
+      } finally {
+        this.isLoading = false;
+      }
+    },
+
+    async loadCustomers() {
+      const json = await this.apiRequest(`/api/resources/customers${this.buildQuery({ outlet_id: this.outletId, search: "" })}`);
+      this.customers = (unwrapApiData(json) || []).map(normalizeCustomer);
+      this.newOrder.customerId = this.customers[0]?.id || this.newOrder.customerId;
+    },
+
+    async loadServices() {
+      const json = await this.apiRequest(`/api/resources/services${this.buildQuery({ outlet_id: this.outletId, is_active: 1 })}`);
+      this.services = (unwrapApiData(json) || []).map(normalizeService);
+      this.newOrder.serviceId = this.services[0]?.id || this.newOrder.serviceId;
+    },
+
+    async loadOrders() {
+      const json = await this.apiRequest(`/api/orders${this.buildQuery({ outlet_id: this.outletId, status: this.statusFilter, search: this.search })}`);
+      this.orders = (unwrapApiData(json) || []).map(normalizeOrder);
+    },
+
+    async loadPayments() {
+      const orderIds = this.orders.map((order) => order.id).filter(Boolean);
+      if (!orderIds.length) {
+        this.payments = [];
+        return;
+      }
+
+      const paymentGroups = await Promise.all(
+        orderIds.map(async (orderId) => {
+          const json = await this.apiRequest(`/api/payments${this.buildQuery({ order_id: orderId })}`);
+          return unwrapApiData(json) || [];
+        }),
+      );
+      this.payments = paymentGroups.flat().map(normalizePayment);
+    },
+
+    async loadStaff() {
+      const json = await this.apiRequest(`/api/resources/staff${this.buildQuery({ outlet_id: this.outletId, is_active: 1 })}`);
+      this.staff = (unwrapApiData(json) || []).map(normalizeStaff);
+    },
+
+    async loadExpenses() {
+      const range = this.currentMonthRange;
+      const json = await this.apiRequest(`/api/resources/expenses${this.buildQuery({ outlet_id: this.outletId, start_date: range.start, end_date: range.end })}`);
+      this.expenses = (unwrapApiData(json) || []).map(normalizeExpense);
+    },
+
+    async loadDeliveries(status = "") {
+      const json = await this.apiRequest(`/api/resources/deliveries${this.buildQuery({ status })}`);
+      this.deliveries = (unwrapApiData(json) || []).map(normalizeDelivery);
+    },
+
+    async loadPromos() {
+      const json = await this.apiRequest(`/api/resources/promos${this.buildQuery({ outlet_id: this.outletId, is_active: 1 })}`);
+      this.promos = (unwrapApiData(json) || []).map(normalizePromo);
     },
 
     get availableViews() {
@@ -157,6 +371,14 @@ function laundryApp() {
       return this.servicePrice(this.newOrder.serviceId) * Number(this.newOrder.weight || 0);
     },
 
+    get currentMonthRange() {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      const format = (date) => date.toISOString().slice(0, 10);
+      return { start: format(start), end: format(end) };
+    },
+
     customerName(id) {
       return this.customers.find((customer) => customer.id === Number(id))?.name || "-";
     },
@@ -177,97 +399,272 @@ function laundryApp() {
       return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value || 0);
     },
 
-    fillLogin(user) {
-      this.loginForm = { email: user.email, password: user.password };
-      this.loginError = "";
-    },
-
-    login() {
+    async login() {
       const email = this.loginForm.email.trim().toLowerCase();
-      const user = this.users.find((item) => item.email === email && item.password === this.loginForm.password);
-      if (!user) {
-        this.loginError = "Email atau password tidak sesuai.";
-        return;
-      }
-
-      this.currentUser = { id: user.id, name: user.name, email: user.email, role: user.role };
-      this.role = user.role;
-      this.activeView = this.availableViews[0]?.id || "dashboard";
-      this.isAuthenticated = true;
       this.loginError = "";
-      this.refreshIcons();
+      this.clearApiError();
+      this.isSaving = true;
+
+      try {
+        const json = await this.apiRequest("/api/auth/login", {
+          method: "POST",
+          body: { email, password: this.loginForm.password },
+        });
+        const data = unwrapApiData(json);
+        const token = data.token || json.token;
+        if (!token) throw new Error("Token tidak ditemukan dari respons login.");
+
+        this.token = token;
+        localStorage.setItem("laundry_api_base_url", this.apiBaseUrl);
+        localStorage.setItem("laundry_api_token", token);
+
+        let profile = data.user || data.profile || data;
+        if (!profile.role) {
+          const meJson = await this.apiRequest("/api/auth/me");
+          profile = unwrapApiData(meJson);
+        }
+        this.currentUser = {
+          id: profile.id,
+          name: profile.name || email,
+          email: profile.email || email,
+          role: profile.role || this.role,
+        };
+        this.role = this.currentUser.role;
+        this.outletId = Number(profile.outlet_id || this.outletId || 1);
+        localStorage.setItem("laundry_outlet_id", String(this.outletId));
+
+        this.activeView = this.availableViews[0]?.id || "dashboard";
+        this.isAuthenticated = true;
+        await this.loadInitialData();
+      } catch (error) {
+        this.loginError = error.message || "Email atau password tidak sesuai.";
+      } finally {
+        this.isSaving = false;
+      }
     },
 
     logout() {
       this.isAuthenticated = false;
       this.currentUser = null;
+      this.token = "";
       this.activeView = "dashboard";
       this.loginForm.password = "";
       this.loginError = "";
+      this.clearApiError();
+      localStorage.removeItem("laundry_api_token");
       this.refreshIcons();
     },
 
-    addOrder() {
-      const id = this.orders.length ? Math.max(...this.orders.map((order) => order.id)) + 1 : 1;
-      const order = {
-        id,
-        invoice: this.nextInvoice,
-        customerId: Number(this.newOrder.customerId),
-        serviceId: Number(this.newOrder.serviceId),
-        weight: Number(this.newOrder.weight),
-        total: this.newOrderTotal,
-        status: "Diterima",
-        notes: this.newOrder.notes,
-        createdAt: "2026-05-09",
-        dueAt: "2026-05-11",
-      };
-      this.orders.unshift(order);
-      this.payments.unshift({ id, orderId: id, method: "Cash", amount: 0, status: "Unpaid" });
-      this.selectedInvoice = order.invoice;
-      this.newOrder = { customerId: this.customers[0]?.id || 1, serviceId: this.services[0]?.id || 1, weight: 1, notes: "" };
-      this.refreshIcons();
-    },
-
-    addCustomer() {
-      if (!this.newCustomer.name || !this.newCustomer.phone) return;
-      const id = this.customers.length ? Math.max(...this.customers.map((customer) => customer.id)) + 1 : 1;
-      this.customers.unshift({ id, ...this.newCustomer, points: 0 });
-      this.newCustomer = { name: "", phone: "", address: "", membership: "Regular" };
-    },
-
-    addService() {
-      if (!this.newService.name || Number(this.newService.price) <= 0) return;
-      const id = this.services.length ? Math.max(...this.services.map((service) => service.id)) + 1 : 1;
-      this.services.unshift({ id, ...this.newService, price: Number(this.newService.price), active: true });
-      this.newService = { name: "", price: 0, duration: "1 hari" };
-    },
-
-    addStaff() {
-      if (!this.newStaff.name) return;
-      const id = this.staff.length ? Math.max(...this.staff.map((person) => person.id)) + 1 : 1;
-      this.staff.unshift({ id, ...this.newStaff });
-      this.newStaff = { name: "", contact: "", role: "Operator", shift: "Pagi" };
-    },
-
-    addPromo() {
-      if (!this.newPromo.code) return;
-      const id = this.promos.length ? Math.max(...this.promos.map((promo) => promo.id)) + 1 : 1;
-      this.promos.unshift({ id, ...this.newPromo, value: Number(this.newPromo.value), active: true });
-      this.newPromo = { code: "", type: "Diskon", value: 0 };
-    },
-
-    setOrderStatus(order, status) {
-      order.status = status;
-      if (status === "Selesai") {
-        const payment = this.paymentFor(order.id);
-        payment.amount = order.total;
-        payment.status = "Paid";
+    async addOrder() {
+      this.clearApiError();
+      this.isSaving = true;
+      try {
+        const json = await this.apiRequest("/api/orders", {
+          method: "POST",
+          body: {
+            outlet_id: this.outletId,
+            customer_id: Number(this.newOrder.customerId),
+            service_id: Number(this.newOrder.serviceId),
+            weight: Number(this.newOrder.weight),
+            discount_amount: 0,
+            notes: this.newOrder.notes,
+            created_by: this.currentUser?.id || 1,
+            payment_method: "Cash",
+            payment_amount: 0,
+            payment_status: "Unpaid",
+          },
+        });
+        const order = normalizeOrder(unwrapApiData(json));
+        this.orders.unshift(order);
+        await this.loadPayments();
+        this.selectedInvoice = order.invoice;
+        this.newOrder = { customerId: this.customers[0]?.id || 1, serviceId: this.services[0]?.id || 1, weight: 1, notes: "" };
+      } catch (error) {
+        this.setApiError(error);
+      } finally {
+        this.isSaving = false;
+        this.refreshIcons();
       }
     },
 
-    cancelOrder(orderId) {
-      this.orders = this.orders.filter((order) => order.id !== orderId);
-      this.payments = this.payments.filter((payment) => payment.orderId !== orderId);
+    async addCustomer() {
+      if (!this.newCustomer.name || !this.newCustomer.phone) return;
+      this.clearApiError();
+      this.isSaving = true;
+      try {
+        const json = await this.apiRequest("/api/resources/customers", {
+          method: "POST",
+          body: {
+            outlet_id: this.outletId,
+            name: this.newCustomer.name,
+            phone: this.newCustomer.phone,
+            address: this.newCustomer.address,
+            membership: this.newCustomer.membership.toLowerCase(),
+          },
+        });
+        this.customers.unshift(normalizeCustomer(unwrapApiData(json)));
+        this.newCustomer = { name: "", phone: "", address: "", membership: "Regular" };
+      } catch (error) {
+        this.setApiError(error);
+      } finally {
+        this.isSaving = false;
+      }
+    },
+
+    async addService() {
+      if (!this.newService.name || Number(this.newService.price) <= 0) return;
+      this.clearApiError();
+      this.isSaving = true;
+      try {
+        const json = await this.apiRequest("/api/resources/services", {
+          method: "POST",
+          body: {
+            outlet_id: this.outletId,
+            name: this.newService.name,
+            price: Number(this.newService.price),
+            duration: this.newService.duration,
+            is_active: 1,
+          },
+        });
+        this.services.unshift(normalizeService(unwrapApiData(json)));
+        this.newService = { name: "", price: 0, duration: "1 hari" };
+      } catch (error) {
+        this.setApiError(error);
+      } finally {
+        this.isSaving = false;
+      }
+    },
+
+    async addStaff() {
+      if (!this.newStaff.name) return;
+      this.clearApiError();
+      this.isSaving = true;
+      try {
+        const json = await this.apiRequest("/api/resources/staff", {
+          method: "POST",
+          body: {
+            outlet_id: this.outletId,
+            name: this.newStaff.name,
+            contact: this.newStaff.contact,
+            role: this.newStaff.role.toLowerCase(),
+            shift: this.newStaff.shift.toLowerCase(),
+            is_active: 1,
+          },
+        });
+        this.staff.unshift(normalizeStaff(unwrapApiData(json)));
+        this.newStaff = { name: "", contact: "", role: "Operator", shift: "Pagi" };
+      } catch (error) {
+        this.setApiError(error);
+      } finally {
+        this.isSaving = false;
+      }
+    },
+
+    async addPromo() {
+      if (!this.newPromo.code) return;
+      this.clearApiError();
+      this.isSaving = true;
+      try {
+        const json = await this.apiRequest("/api/resources/promos", {
+          method: "POST",
+          body: {
+            outlet_id: this.outletId,
+            code: this.newPromo.code,
+            type: this.newPromo.type,
+            value: Number(this.newPromo.value),
+            is_active: 1,
+          },
+        });
+        this.promos.unshift(normalizePromo(unwrapApiData(json)));
+        this.newPromo = { code: "", type: "Diskon", value: 0 };
+      } catch (error) {
+        this.setApiError(error);
+      } finally {
+        this.isSaving = false;
+      }
+    },
+
+    async setOrderStatus(order, status) {
+      const previousStatus = order.status;
+      order.status = status;
+      this.clearApiError();
+      try {
+        await this.apiRequest(`/api/orders/${order.id}`, {
+          method: "PATCH",
+          body: { status },
+        });
+        if (status === "Selesai") await this.loadPayments();
+      } catch (error) {
+        order.status = previousStatus;
+        this.setApiError(error);
+      }
+    },
+
+    async cancelOrder(orderId) {
+      this.clearApiError();
+      try {
+        await this.apiRequest(`/api/orders/${orderId}`, { method: "DELETE" });
+        this.orders = this.orders.filter((order) => order.id !== orderId);
+        this.payments = this.payments.filter((payment) => payment.orderId !== orderId);
+      } catch (error) {
+        this.setApiError(error);
+      }
+    },
+
+    async savePayment(payment) {
+      this.clearApiError();
+      try {
+        await this.apiRequest(`/api/payments/${payment.id}`, {
+          method: "PATCH",
+          body: {
+            method: payment.method,
+            amount: Number(payment.amount),
+            status: payment.status,
+          },
+        });
+      } catch (error) {
+        this.setApiError(error);
+        await this.loadPayments();
+      }
+    },
+
+    async saveDelivery(delivery) {
+      this.clearApiError();
+      try {
+        await this.apiRequest(`/api/resources/deliveries/${delivery.id}`, {
+          method: "PATCH",
+          body: { status: delivery.status },
+        });
+      } catch (error) {
+        this.setApiError(error);
+        await this.loadDeliveries();
+      }
+    },
+
+    async saveService(service) {
+      this.clearApiError();
+      try {
+        await this.apiRequest(`/api/resources/services/${service.id}`, {
+          method: "PATCH",
+          body: { is_active: service.active ? 1 : 0 },
+        });
+      } catch (error) {
+        this.setApiError(error);
+        service.active = !service.active;
+      }
+    },
+
+    async savePromo(promo) {
+      this.clearApiError();
+      try {
+        await this.apiRequest(`/api/resources/promos/${promo.id}`, {
+          method: "PATCH",
+          body: { is_active: promo.active ? 1 : 0 },
+        });
+      } catch (error) {
+        this.setApiError(error);
+        promo.active = !promo.active;
+      }
     },
 
     printInvoice(order) {

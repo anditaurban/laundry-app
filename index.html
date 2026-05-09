@@ -22,28 +22,28 @@
   </head>
   <body class="bg-wash text-slate-900">
     <div x-data="laundryApp()" x-init="init()" x-cloak class="min-h-screen">
-      <section x-show="!isAuthenticated" class="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
+      <section x-show="!isAuthenticated" class="grid min-h-screen bg-wash lg:grid-cols-[1.08fr_0.92fr]">
         <div class="hidden bg-ink text-white lg:flex lg:flex-col lg:justify-between">
-          <div class="p-10">
+          <div class="p-12">
             <div class="flex items-center gap-3">
-              <div class="grid h-12 w-12 place-items-center rounded bg-leaf text-sm font-bold">LM</div>
+              <div class="grid h-12 w-12 place-items-center rounded bg-leaf text-sm font-bold text-white">LM</div>
               <div>
                 <p class="text-lg font-semibold" x-text="outlet.name"></p>
                 <p class="text-sm text-white/65">Laundry management system</p>
               </div>
             </div>
           </div>
-          <div class="px-10 pb-12">
-            <p class="max-w-xl text-4xl font-semibold leading-tight">Kelola order, kasir, produksi, pickup, dan laporan dari satu dashboard.</p>
+          <div class="px-12 pb-14">
+            <p class="max-w-xl text-4xl font-semibold leading-tight">Kelola order, pembayaran, produksi, pickup, dan laporan dari satu dashboard.</p>
             <div class="mt-8 grid max-w-xl grid-cols-3 gap-3 text-sm">
-              <div class="rounded border border-white/15 p-4"><p class="text-2xl font-semibold" x-text="orders.length"></p><p class="text-white/65">Order</p></div>
-              <div class="rounded border border-white/15 p-4"><p class="text-2xl font-semibold" x-text="formatCurrency(revenue)"></p><p class="text-white/65">Omset</p></div>
-              <div class="rounded border border-white/15 p-4"><p class="text-2xl font-semibold" x-text="customers.length"></p><p class="text-white/65">Customer</p></div>
+              <div class="rounded border border-white/15 bg-white/5 p-4"><p class="text-2xl font-semibold">POS</p><p class="text-white/65">Order</p></div>
+              <div class="rounded border border-white/15 bg-white/5 p-4"><p class="text-2xl font-semibold">API</p><p class="text-white/65">Realtime</p></div>
+              <div class="rounded border border-white/15 bg-white/5 p-4"><p class="text-2xl font-semibold">Role</p><p class="text-white/65">Access</p></div>
             </div>
           </div>
         </div>
 
-        <div class="flex items-center justify-center px-4 py-10">
+        <div class="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-10">
           <div class="w-full max-w-md">
             <div class="mb-8 lg:hidden">
               <div class="flex items-center gap-3">
@@ -55,41 +55,29 @@
               </div>
             </div>
 
-            <form @submit.prevent="login()" class="rounded border border-slate-200 bg-white p-6 shadow-sm">
+            <form @submit.prevent="login()" class="rounded border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
               <div>
                 <h1 class="text-2xl font-semibold text-ink">Login</h1>
-                <p class="mt-1 text-sm text-slate-500">Masuk sesuai role: Admin, Kasir, Operator, atau Owner.</p>
+                <p class="mt-1 text-sm text-slate-500">Masuk menggunakan akun yang terdaftar.</p>
               </div>
 
-              <div class="mt-6 space-y-4">
+              <div class="mt-7 space-y-4">
                 <label class="block text-sm font-medium text-slate-700">
                   Email
-                  <input x-model="loginForm.email" type="email" autocomplete="email" required class="focus-ring mt-1 h-11 w-full rounded border border-slate-300 px-3 text-sm" placeholder="admin@laundry.test" />
+                  <input x-model="loginForm.email" type="email" autocomplete="email" required class="focus-ring mt-1 h-11 w-full rounded border border-slate-300 bg-white px-3 text-sm" placeholder="admin.testing@laundry.test" />
                 </label>
                 <label class="block text-sm font-medium text-slate-700">
                   Password
-                  <input x-model="loginForm.password" type="password" autocomplete="current-password" required class="focus-ring mt-1 h-11 w-full rounded border border-slate-300 px-3 text-sm" placeholder="password" />
+                  <input x-model="loginForm.password" type="password" autocomplete="current-password" required class="focus-ring mt-1 h-11 w-full rounded border border-slate-300 bg-white px-3 text-sm" placeholder="password123" />
                 </label>
                 <p x-show="loginError" x-text="loginError" class="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>
-                <button class="focus-ring inline-flex h-11 w-full items-center justify-center gap-2 rounded bg-leaf text-sm font-semibold text-white hover:bg-ink">
+                <button :disabled="isSaving" class="focus-ring inline-flex h-11 w-full items-center justify-center gap-2 rounded bg-leaf text-sm font-semibold text-white hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60">
                   <i data-lucide="log-in" class="h-4 w-4"></i>
-                  Masuk
+                  <span x-text="isSaving ? 'Menghubungkan...' : 'Masuk'"></span>
                 </button>
               </div>
             </form>
 
-            <div class="mt-4 rounded border border-slate-200 bg-white p-4">
-              <p class="text-sm font-semibold text-ink">Akun demo</p>
-              <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                <template x-for="user in users" :key="user.id">
-                  <button @click="fillLogin(user)" class="focus-ring rounded border border-slate-200 px-3 py-2 text-left text-sm hover:border-leaf hover:bg-green-50">
-                    <span class="block font-medium" x-text="user.name"></span>
-                    <span class="block text-xs capitalize text-slate-500" x-text="user.role"></span>
-                  </button>
-                </template>
-              </div>
-              <p class="mt-3 text-xs text-slate-500">Password semua akun demo: <strong>password</strong></p>
-            </div>
           </div>
         </div>
       </section>
@@ -145,6 +133,13 @@
         </header>
 
         <section class="px-4 py-6 lg:px-8">
+          <div x-show="apiError" class="mb-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p><strong>API:</strong> <span x-text="apiError"></span></p>
+              <button @click="loadInitialData()" class="inline-flex h-8 items-center justify-center rounded border border-amber-300 px-3 text-xs font-semibold hover:bg-amber-100">Coba lagi</button>
+            </div>
+          </div>
+
           <div x-show="activeView === 'dashboard'" class="space-y-6">
             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div class="rounded border border-slate-200 bg-white p-5">
@@ -175,9 +170,9 @@
                     <div class="grid gap-3 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
                       <div>
                         <p class="font-medium" x-text="order.invoice"></p>
-                        <p class="text-sm text-slate-500"><span x-text="customerName(order.customerId)"></span> · <span x-text="serviceName(order.serviceId)"></span></p>
+                        <p class="text-sm text-slate-500"><span x-text="customerName(order.customerId)"></span> - <span x-text="serviceName(order.serviceId)"></span></p>
                       </div>
-                      <select class="focus-ring rounded border border-slate-300 px-3 py-2 text-sm" x-model="order.status">
+                      <select class="focus-ring rounded border border-slate-300 px-3 py-2 text-sm" :value="order.status" @change="setOrderStatus(order, $event.target.value)">
                         <template x-for="status in statuses" :key="status">
                           <option x-text="status"></option>
                         </template>
@@ -217,8 +212,8 @@
 
             <div class="space-y-4">
               <div class="flex flex-col gap-2 sm:flex-row">
-                <input x-model="search" placeholder="Cari invoice atau pelanggan" class="focus-ring h-10 flex-1 rounded border border-slate-300 px-3 text-sm" />
-                <select x-model="statusFilter" class="focus-ring h-10 rounded border border-slate-300 px-3 text-sm">
+                <input x-model="search" @change="loadOrders().then(() => loadPayments())" placeholder="Cari invoice atau pelanggan" class="focus-ring h-10 flex-1 rounded border border-slate-300 px-3 text-sm" />
+                <select x-model="statusFilter" @change="loadOrders().then(() => loadPayments())" class="focus-ring h-10 rounded border border-slate-300 px-3 text-sm">
                   <option>Semua</option>
                   <template x-for="status in statuses" :key="status"><option x-text="status"></option></template>
                 </select>
@@ -235,7 +230,7 @@
                         <td class="px-4 py-3" x-text="customerName(order.customerId)"></td>
                         <td class="px-4 py-3" x-text="serviceName(order.serviceId)"></td>
                         <td class="px-4 py-3" x-text="formatCurrency(order.total)"></td>
-                        <td class="px-4 py-3"><select x-model="order.status" class="rounded border border-slate-300 px-2 py-1"><template x-for="status in statuses" :key="status"><option x-text="status"></option></template></select></td>
+                        <td class="px-4 py-3"><select :value="order.status" @change="setOrderStatus(order, $event.target.value)" class="rounded border border-slate-300 px-2 py-1"><template x-for="status in statuses" :key="status"><option x-text="status"></option></template></select></td>
                         <td class="px-4 py-3">
                           <div class="flex gap-1">
                             <button class="rounded p-2 text-slate-600 hover:bg-slate-100" title="Print invoice" @click="printInvoice(order)"><i data-lucide="printer" class="h-4 w-4"></i></button>
@@ -288,7 +283,7 @@
             <div class="overflow-x-auto rounded border border-slate-200 bg-white">
               <table class="min-w-full text-left text-sm">
                 <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Layanan</th><th class="px-4 py-3">Harga</th><th class="px-4 py-3">Durasi</th><th class="px-4 py-3">Aktif</th></tr></thead>
-                <tbody class="divide-y divide-slate-100"><template x-for="service in services" :key="service.id"><tr><td class="px-4 py-3 font-medium" x-text="service.name"></td><td class="px-4 py-3" x-text="formatCurrency(service.price)"></td><td class="px-4 py-3" x-text="service.duration"></td><td class="px-4 py-3"><input type="checkbox" x-model="service.active" /></td></tr></template></tbody>
+                <tbody class="divide-y divide-slate-100"><template x-for="service in services" :key="service.id"><tr><td class="px-4 py-3 font-medium" x-text="service.name"></td><td class="px-4 py-3" x-text="formatCurrency(service.price)"></td><td class="px-4 py-3" x-text="service.duration"></td><td class="px-4 py-3"><input type="checkbox" x-model="service.active" @change="saveService(service)" /></td></tr></template></tbody>
               </table>
             </div>
           </div>
@@ -312,7 +307,7 @@
             <div class="overflow-x-auto rounded border border-slate-200 bg-white">
               <table class="min-w-full text-left text-sm">
                 <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Method</th><th class="px-4 py-3">Amount</th><th class="px-4 py-3">Status</th></tr></thead>
-                <tbody class="divide-y divide-slate-100"><template x-for="payment in filteredPayments" :key="payment.id"><tr><td class="px-4 py-3 font-medium" x-text="orders.find((order) => order.id === payment.orderId)?.invoice"></td><td class="px-4 py-3"><select x-model="payment.method" class="rounded border border-slate-300 px-2 py-1"><option>Cash</option><option>Transfer</option><option>QRIS</option><option>E-wallet</option></select></td><td class="px-4 py-3"><input x-model.number="payment.amount" type="number" class="w-28 rounded border border-slate-300 px-2 py-1" /></td><td class="px-4 py-3"><select x-model="payment.status" class="rounded border border-slate-300 px-2 py-1"><option>Paid</option><option>Unpaid</option><option>Partial</option></select></td></tr></template></tbody>
+                <tbody class="divide-y divide-slate-100"><template x-for="payment in filteredPayments" :key="payment.id"><tr><td class="px-4 py-3 font-medium" x-text="orders.find((order) => order.id === payment.orderId)?.invoice"></td><td class="px-4 py-3"><select x-model="payment.method" @change="savePayment(payment)" class="rounded border border-slate-300 px-2 py-1"><option>Cash</option><option>Transfer</option><option>QRIS</option><option>E-wallet</option></select></td><td class="px-4 py-3"><input x-model.number="payment.amount" @change="savePayment(payment)" type="number" class="w-28 rounded border border-slate-300 px-2 py-1" /></td><td class="px-4 py-3"><select x-model="payment.status" @change="savePayment(payment)" class="rounded border border-slate-300 px-2 py-1"><option>Paid</option><option>Unpaid</option><option>Partial</option></select></td></tr></template></tbody>
               </table>
             </div>
           </div>
@@ -322,7 +317,7 @@
               <div class="rounded border border-slate-200 bg-white p-5">
                 <div class="flex items-start justify-between gap-3"><div><p class="font-semibold" x-text="orders.find((order) => order.id === delivery.orderId)?.invoice"></p><p class="text-sm text-slate-500" x-text="delivery.schedule"></p></div><span class="rounded bg-slate-100 px-2 py-1 text-xs font-semibold" x-text="delivery.type"></span></div>
                 <p class="mt-3 text-sm">Kurir: <strong x-text="delivery.courier"></strong></p>
-                <select x-model="delivery.status" class="mt-4 h-10 w-full rounded border border-slate-300 px-3 text-sm"><template x-for="status in deliveryStatuses" :key="status"><option x-text="status"></option></template></select>
+                <select x-model="delivery.status" @change="saveDelivery(delivery)" class="mt-4 h-10 w-full rounded border border-slate-300 px-3 text-sm"><template x-for="status in deliveryStatuses" :key="status"><option x-text="status"></option></template></select>
               </div>
             </template>
           </div>
@@ -349,7 +344,7 @@
                 <button class="h-10 w-full rounded bg-leaf text-sm font-semibold text-white">Tambah</button>
               </div>
             </form>
-            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><template x-for="promo in promos" :key="promo.id"><div class="rounded border border-slate-200 bg-white p-5"><div class="flex items-center justify-between"><h3 class="font-semibold" x-text="promo.code"></h3><input type="checkbox" x-model="promo.active" /></div><p class="mt-2 text-sm text-slate-500"><span x-text="promo.type"></span> · <span x-text="promo.value"></span>%</p></div></template></div>
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><template x-for="promo in promos" :key="promo.id"><div class="rounded border border-slate-200 bg-white p-5"><div class="flex items-center justify-between"><h3 class="font-semibold" x-text="promo.code"></h3><input type="checkbox" x-model="promo.active" @change="savePromo(promo)" /></div><p class="mt-2 text-sm text-slate-500"><span x-text="promo.type"></span> - <span x-text="promo.value"></span>%</p></div></template></div>
           </div>
 
           <div x-show="activeView === 'settings'" class="grid gap-6 xl:grid-cols-2">
